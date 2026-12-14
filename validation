@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Valida o desempenho do site com Lighthouse, conforme docs/adr/0001-requisitos-de-desempenho-do-site.md
+# Uso: ./validation [URL] [mobile|desktop]
+# Padrão: https://www.maturityex.com.br/ em mobile. Retorna código 1 se algum limite for violado.
+# Requer: Node.js e um Chrome/Chromium (defina CHROME_PATH, ex.: /snap/bin/chromium).
+set -euo pipefail
+
+URL="${1:-https://www.maturityex.com.br/}"
+FORM="${2:-mobile}"
+OUT_DIR="${OUT_DIR:-.lighthouse}"
+mkdir -p "$OUT_DIR"
+JSON="$OUT_DIR/report.report.json"
+
+FLAGS=(--output=json --output=html --output-path="$OUT_DIR/report"
+  --only-categories=performance,accessibility,best-practices,seo
+  --chrome-flags="--headless=new --no-sandbox" --quiet)
+[ "$FORM" = "desktop" ] && FLAGS+=(--preset=desktop)
+
+echo "Lighthouse: $URL ($FORM)"
+npx --yes lighthouse "$URL" "${FLAGS[@]}"
+
+node - "$JSON" <<'JS'
+const r = require(require('path').resolve(process.argv[2]));
+const a = r.audits, c = r.categories;
+const checks = [
+  ['Desempenho',            c.performance.score * 100,            v => v >= 90,  v => v.toFixed(0),          '>= 90'],
+  ['Acessibilidade',        c.accessibility.score * 100,          v => v >= 95,  v => v.toFixed(0),          '>= 95'],
+  ['Boas práticas',         c['best-practices'].score * 100,      v => v >= 95,  v => v.toFixed(0),          '>= 95'],
+  ['SEO',                   c.seo.score * 100,                    v => v >= 95,  v => v.toFixed(0),          '>= 95'],
+  ['FCP',                   a['first-contentful-paint'].numericValue,   v => v <= 1800, v => (v/1000).toFixed(2)+' s', '<= 1,8 s'],
+  ['LCP',                   a['largest-contentful-paint'].numericValue, v => v <= 2500, v => (v/1000).toFixed(2)+' s', '<= 2,5 s'],
+  ['Speed Index',           a['speed-index'].numericValue,              v => v <= 3400, v => (v/1000).toFixed(2)+' s', '<= 3,4 s'],
+  ['TBT',                   a['total-blocking-time'].numericValue,      v => v <= 200,  v => v.toFixed(0)+' ms',       '<= 200 ms'],
+  ['CLS',                   a['cumulative-layout-shift'].numericValue,  v => v <= 0.1,  v => v.toFixed(3),             '<= 0,1'],
+  ['Peso total',            a['total-byte-weight'].numericValue,        v => v <= 1048576, v => (v/1024).toFixed(0)+' KiB', '<= 1024 KiB'],
+];
+let fail = 0;
+for (const [name, val, ok, fmt, lim] of checks) {
+  const pass = ok(val); if (!pass) fail++;
+  console.log(`${pass ? 'OK  ' : 'FAIL'}  ${name.padEnd(14)} ${fmt(val).padStart(10)}   (limite ${lim})`);
+}
+console.log(fail ? `\n${fail} critério(s) violado(s). ADR 0001 não atendida.` : '\nTodos os critérios da ADR 0001 atendidos.');
+process.exit(fail ? 1 : 0);
+JS
