@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Build + validação do dist + deploy na Cloudflare (Worker "maturityex").
+# Uso: ./deploy
+set -euo pipefail
+cd "$(dirname "$0")"
+./build
+export WRANGLER_HIDE_BANNER=true
+npx wrangler deploy
+echo "Publicado. Valide com: CHROME_PATH=/snap/bin/chromium ./validation"

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Gera dist/ com SOMENTE o que vai para o deploy (fonte: public/).
+# Regras: lista de extensões permitida; nada de arquivos ocultos, mapas, originais ou lixo;
+# todo asset referenciado no HTML precisa existir, e todo asset em dist/ precisa ser referenciado.
+# Uso: ./build
+set -euo pipefail
+cd "$(dirname "$0")"
+
+SRC=public
+OUT=dist
+ALLOWED_ASSETS='webp|mp4|woff2|png'
+MAX_HTML_KIB=300     # HTML sem compressão
+MAX_ASSET_KIB=600    # maior asset individual
+
+rm -rf "$OUT"
+mkdir -p "$OUT/assets"
+
+[ -f "$SRC/index.html" ] || { echo "ERRO: $SRC/index.html não existe"; exit 1; }
+cp "$SRC/index.html" "$OUT/index.html"
+[ -f "$SRC/_headers" ] && cp "$SRC/_headers" "$OUT/_headers"
+[ -f "$SRC/favicon.ico" ] && cp "$SRC/favicon.ico" "$OUT/favicon.ico"
+
+skipped=()
+while IFS= read -r -d '' f; do
+  name="${f#$SRC/assets/}"
+  base="$(basename "$f")"
+  if [[ "$base" != .* && "$base" =~ \.($ALLOWED_ASSETS)$ ]]; then
+    mkdir -p "$OUT/assets/$(dirname "$name")"; cp "$f" "$OUT/assets/$name"
+  else
+    skipped+=("$name")
+  fi
+done < <(find "$SRC/assets" -type f -print0 2>/dev/null)
+
+fail=0
+# 1) referenciados no HTML existem em dist
+while IFS= read -r ref; do
+  [ -f "$OUT/$ref" ] || { echo "ERRO: referenciado e ausente: $ref"; fail=1; }
+done < <(grep -oE 'assets/[A-Za-z0-9._/-]+\.('"$ALLOWED_ASSETS"')' "$OUT/index.html" | sort -u)
+# 2) nada órfão em dist
+while IFS= read -r f; do
+  ref="${f#$OUT/}"
+  grep -q "$ref" "$OUT/index.html" || { echo "ERRO: asset órfão (não referenciado): $ref"; fail=1; }
+done < <(find "$OUT/assets" -type f)
+# 3) sem mídia embutida em base64
+if grep -qE 'data:(image|video|font|audio)/[a-z0-9.+-]+;base64' "$OUT/index.html"; then
+  echo "ERRO: mídia em base64 no HTML (ADR 0001)"; fail=1
+fi
+# 4) orçamentos de tamanho
+[ "$(( $(stat -c%s "$OUT/index.html") / 1024 ))" -le "$MAX_HTML_KIB" ] || { echo "ERRO: index.html acima de ${MAX_HTML_KIB} KiB"; fail=1; }
+while IFS= read -r f; do
+  [ "$(( $(stat -c%s "$f") / 1024 ))" -le "$MAX_ASSET_KIB" ] || { echo "ERRO: $f acima de ${MAX_ASSET_KIB} KiB"; fail=1; }
+done < <(find "$OUT/assets" -type f)
+
+[ "${#skipped[@]}" -eq 0 ] || echo "Ignorados (fora da lista permitida): ${skipped[*]}"
+[ "$fail" -eq 0 ] || { echo "Build falhou. dist/ não deve ser publicado."; rm -rf "$OUT"; exit 1; }
+
+echo "dist/ pronto:"; (cd "$OUT" && find . -type f | sort | sed 's#^\./#  #'); du -sh "$OUT" | sed 's/^/Total: /'
