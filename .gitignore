@@ -1,3 +1,4 @@
 .lighthouse/
 .wrangler/
 dist/
+node_modules/

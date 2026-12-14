@@ -45,8 +45,20 @@ Diretrizes ao mexer no site:
 
 ## Estado atual
 
-Em 14/12/2026, após as otimizações (mídia fora do HTML, WebP, vídeos `preload="none"`, imagens e posters carregados por IntersectionObserver, chamada ao ipify adiada para depois do `load`, fonte local, `<main>`), o `./validation` em produção dá: Desempenho 92-96, TBT 0-26 ms, CLS 0, peso inicial ~112 KiB. **FCP/LCP ficam entre 2,2 e 2,7 s (limite do FCP: 1,8 s), então a ADR 0001 não é atendida de forma estável.** Antes: nota 55 e FCP de 14,6 s.
+Medição de referência: PageSpeed Insights (Google), celular, 14/12/2026 00:15: Desempenho 100, Acessibilidade 100, Boas práticas 100, SEO 100, FCP 1,1 s, LCP 1,1 s, Speed Index 1,1 s, TBT 0 ms, CLS 0. **A ADR 0001 é atendida.** Antes das otimizações: nota 55 e FCP de 14,6 s.
 
-Diagnóstico: o FCP simulado é dominado pelo HTML de ~54 KB comprimido (200 KB bruto, 129 KB de SVG inline: logos e decorações `.fx`) mais a conexão TLS no 4G lento simulado. Localmente (sem TLS) o FCP é ~1,1 s. Tentativas sem efeito medido: remover o preload da fonte e `content-visibility:auto` nas seções. Próximo passo provável: reduzir o HTML (externalizar/adiar os SVGs decorativos). O beacon do Cloudflare Web Analytics (injetado pela zona) também entra na conta e só se desliga no painel.
+Favicon: ícone do logo (pentágono com raios e setor amarelo) da logo de fundo claro (traços escuros) em quadrado branco; SVG inline + `assets/favicon-32.png`, `assets/apple-touch-icon.png` e `public/favicon.ico`.
 
-Medição: o PageSpeed Insights sem chave estourou a cota diária (429); usar uma chave de API para comparar com o Google.
+Otimizações aplicadas: mídia fora do HTML, imagens em WebP, vídeos recomprimidos com `preload="none"`, imagens e posters carregados por IntersectionObserver, chamada ao ipify adiada para depois do `load`, fonte Inter local, `<main>`.
+
+Atenção: o `./validation` local (Lighthouse neste WSL) é mais pessimista que o PageSpeed do Google: dá FCP/LCP de 2,2 a 2,7 s para a mesma versão. Para decidir se a ADR passa, usar o PageSpeed Insights; o `./validation` serve para comparar antes e depois de uma mudança.
+
+## Testes
+
+`npm test` roda `tests/unit` (análise do HTML/CSS) e `tests/web` (puppeteer-core + Chromium, 320/340/360/390 px e desktop). Cobrem: sem "Teste grátis" no cabeçalho da primeira dobra no celular; logo e botão lado a lado no menu fixo; rótulos "Maturidade atual/Meta" dentro do quadro; sem título/subtítulo do carrossel (`#video .sec-topo`) no celular, mantendo o `h2` no DOM. Rode `npm test` antes de `./deploy` quando mexer no layout. Cuidado: ao inspecionar manualmente com Chromium, desligue o cache (`setCacheEnabled(false)`), senão a captura mostra a versão antiga.
+
+## Apps Script (formulário e métricas)
+
+O formulário e as métricas de visita são enviados por POST `text/plain` para um Apps Script (endpoint em `ENDPOINT`, no JS de `public/index.html`). `apps-script/Code.gs` é uma cópia de referência (o `DESTINO` está com e-mail de exemplo; no Google o valor real fica no script). Os testes de contrato (`tests/unit/apps-script-contrato.test.mjs`, `tests/web/apps-script-contrato.test.mjs`) executam esse código com serviços simulados. Se mudar o formulário, as métricas ou o script, mantenha os dois lados alinhados: planos, nomes dos campos, chaves de métrica e o formato do código de visita (`^[a-z0-9]{8,32}$`). A coluna "Perguntas (s)" da planilha continua existindo (a página envia 0, pois o FAQ foi removido).
+
+Mudanças recentes: formulário com título "Solicitando o MaturityEx" e sem subtítulo; FAQ removido; sem link para o Instagram.

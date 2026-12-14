@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 
 SRC=public
 OUT=dist
-ALLOWED_ASSETS='webp|mp4|woff2'
+ALLOWED_ASSETS='webp|mp4|woff2|png'
 MAX_HTML_KIB=300     # HTML sem compressão
 MAX_ASSET_KIB=600    # maior asset individual
 
@@ -18,6 +18,7 @@ mkdir -p "$OUT/assets"
 [ -f "$SRC/index.html" ] || { echo "ERRO: $SRC/index.html não existe"; exit 1; }
 cp "$SRC/index.html" "$OUT/index.html"
 [ -f "$SRC/_headers" ] && cp "$SRC/_headers" "$OUT/_headers"
+[ -f "$SRC/favicon.ico" ] && cp "$SRC/favicon.ico" "$OUT/favicon.ico"
 
 skipped=()
 while IFS= read -r -d '' f; do
