@@ -62,3 +62,7 @@ Atenção: o `./validation` local (Lighthouse neste WSL) é mais pessimista que 
 O formulário e as métricas de visita são enviados por POST `text/plain` para um Apps Script (endpoint em `ENDPOINT`, no JS de `public/index.html`). `apps-script/Code.gs` é uma cópia de referência (o `DESTINO` está com e-mail de exemplo; no Google o valor real fica no script). Os testes de contrato (`tests/unit/apps-script-contrato.test.mjs`, `tests/web/apps-script-contrato.test.mjs`) executam esse código com serviços simulados. Se mudar o formulário, as métricas ou o script, mantenha os dois lados alinhados: planos, nomes dos campos, chaves de métrica e o formato do código de visita (`^[a-z0-9]{8,32}$`). A coluna "Perguntas (s)" da planilha continua existindo (a página envia 0, pois o FAQ foi removido).
 
 Mudanças recentes: formulário com título "Solicitando o MaturityEx" e sem subtítulo; FAQ removido; sem link para o Instagram.
+
+## Google Analytics, Hotjar e cookies
+
+GA4 `G-9QP7TRHD9B`, no script do fim de `public/index.html`. Consentimento negado por padrão; o aviso (`.ck`) libera só `analytics_storage`. O `gtag.js` carrega depois do `load` e apenas em `*.maturityex.com.br`. O envio do formulário gera o evento `generate_lead` (só o plano; nunca nome, e-mail ou telefone). Hotjar `6857574`: grava a navegação, então só é baixado depois do "Aceitar"; o formulário tem `data-hj-suppress`. Teste: `tests/web/cookies-analytics.test.mjs`.
